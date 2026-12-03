@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yue Wang — LLM Inference Systems</title>
+<meta name="description" content="Yue Wang: LLM inference systems and GPU kernels — vLLM, llama.cpp, SGLang, V100 (SM70), MetaX C500.">
+<style>
+  html { color-scheme: light; background: #fff; }
+  body {
+    max-width: 46rem;
+    margin: 3.5rem auto;
+    padding: 0 1.25rem;
+    background: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+    color: #111;
+  }
+  h1 { font-size: 1.7rem; font-weight: 600; margin: 0 0 .15rem; }
+  h2 { font-size: 1.15rem; font-weight: 600; margin: 2.6rem 0 .8rem; }
+  h3 { font-size: 1rem; font-weight: 600; margin: 1.7rem 0 .25rem; }
+  p { margin: .45rem 0; }
+  ul { margin: .4rem 0; padding-left: 1.15rem; }
+  li { margin: .3rem 0; }
+  a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .tagline { margin: 0 0 .4rem; }
+  .meta { color: #444; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+  footer { margin-top: 3.5rem; color: #555; font-size: .9rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Yue Wang</h1>
+  <p class="tagline">LLM inference systems and GPU kernels.</p>
+  <p class="meta">
+    Wenzhou University ·
+    <a href="https://github.com/123123213weqw">GitHub</a> ·
+    <a href="mailto:25212408112@stu.wzu.edu.cn">Email</a> ·
+    <a href="https://gitee.com/wangyue2006">Gitee</a> ·
+    <a href="index.zh.html">中文</a>
+  </p>
+</header>
+
+<h2>About</h2>
+<p>
+I build and measure LLM serving systems, mostly where the mainline software stack does not go:
+Volta V100s (SM70), Ada consumer GPUs, and MetaX C500 accelerators. The work sits between
+inference engines (vLLM, llama.cpp, SGLang), device kernels (CUDA/Triton), and evaluation that
+tries to falsify its own claims — pinned revisions, exact correctness gates, repeated runs, and
+preserved negative results.
+</p>
+
+<h2>Research interests</h2>
+<ul>
+  <li>LLM inference systems: scheduling, KV cache, speculative decoding, recurrent-state models.</li>
+  <li>GPU kernels: attention and linear attention, quantization, memory hierarchy.</li>
+  <li>Hardware portability: SM70, SM89, MetaX C500, Biren.</li>
+  <li>Evaluation methodology: reproducible benchmarks, exact correctness gates, negative results.</li>
+</ul>
+
+<h2>Selected work</h2>
+
+<h3>llama.cpp on dual Tesla V100 (SM70) — <a href="https://github.com/123123213weqw/dual-v100-llama.cpp">dual-v100-llama.cpp</a></h3>
+<ul>
+  <li>Reproducible patch and benchmark layer over a pinned upstream revision, targeting single-user
+      long-context decode on 2× V100-PCIE-32GB.</li>
+  <li>Qwen3.8-27B Q8_0, 262,144 context: <strong>833.37 prompt / 43.34 decode tok/s</strong> at
+      116,934 tokens. A matched-precision all-reduce overlay adds +4.01% @32K, +3.04% @128K and
+      +3.88% @255K decode.</li>
+  <li>Single V100, Q4_K_M: 44.20 tok/s short-context, 13.00 tok/s at 255K context with SM70 GQA
+      pairing (+3.04%).</li>
+  <li>Upstream: warp-per-row WKV7 decode kernel merged into llama.cpp
+      (<a href="https://github.com/ggml-org/llama.cpp/pull/26111">#26111</a>; +4.0% on V100,
+      +3.5% on RTX 4080); SM70 GQA flash-attention pairing proposed in
+      <a href="https://github.com/ggml-org/llama.cpp/pull/31525">#31525</a>.</li>
+</ul>
+
+<h3>MetaX C500 kernel lab — <a href="https://github.com/123123213weqw/c500-kernel-lab">c500-kernel-lab</a></h3>
+<ul>
+  <li>Qwen3.5-27B inference on one C500 64 GiB: 118.14 tok/s native Hugging Face baseline →
+      <strong>243.33 tok/s (2.06×)</strong> with a segmented execution graph and Gated DeltaNet
+      fused reduction (B48, 128/128, n=3 medians).</li>
+  <li>Correctness gates cover full-vocabulary logits, four cache classes, complete generations and
+      cross-request state reset; CPU contract tests run in CI without a GPU.</li>
+  <li>Also archives a Qwen3.8-27B run with a separately reported vLLM-MetaX comparison.</li>
+</ul>
+
+<h2>Upstream contributions</h2>
+<p>Status as of December 2026. Merged: llama.cpp #26111. The remaining pull requests are open or were
+closed without merge.</p>
+<ul>
+  <li><strong>vLLM</strong> (11 PRs): Mamba cache fail-fast
+      (<a href="https://github.com/vllm-project/vllm/pull/68113">#68113</a>), HY4 Flash model support
+      (<a href="https://github.com/vllm-project/vllm/pull/69779">#69779</a>,
+      <a href="https://github.com/vllm-project/vllm/pull/69861">#69861</a>,
+      <a href="https://github.com/vllm-project/vllm/pull/69916">#69916</a>,
+      <a href="https://github.com/vllm-project/vllm/pull/70324">#70324</a>), multimodal batch-invariance
+      tests (<a href="https://github.com/vllm-project/vllm/pull/71167">#71167</a>,
+      <a href="https://github.com/vllm-project/vllm/pull/71328">#71328</a>), Anthropic multimodal cache
+      isolation (<a href="https://github.com/vllm-project/vllm/pull/71234">#71234</a>).</li>
+  <li><strong>llama.cpp</strong> (5 PRs, 1 merged): WKV7 warp-per-row kernel
+      (<a href="https://github.com/ggml-org/llama.cpp/pull/26111">#26111</a>, merged), SM70 GQA
+      flash-attention pairing (<a href="https://github.com/ggml-org/llama.cpp/pull/31525">#31525</a>),
+      RWKV-7 CUDA fusion (<a href="https://github.com/ggml-org/llama.cpp/pull/27267">#27267</a>,
+      <a href="https://github.com/ggml-org/llama.cpp/pull/27523">#27523</a>,
+      <a href="https://github.com/ggml-org/llama.cpp/pull/31527">#31527</a>).</li>
+</ul>
+
+<h2>Contact</h2>
+<ul>
+  <li>GitHub: <a href="https://github.com/123123213weqw">@123123213weqw</a></li>
+  <li>Email: <a href="mailto:25212408112@stu.wzu.edu.cn">25212408112@stu.wzu.edu.cn</a></li>
+  <li>Gitee: <a href="https://gitee.com/wangyue2006">wangyue2006</a></li>
+</ul>
+
+<footer>Last updated December 2026.</footer>
+
+</body>
+</html>

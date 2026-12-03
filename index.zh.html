@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yue Wang — 大模型推理系统</title>
+<meta name="description" content="Yue Wang：大模型推理系统与 GPU 内核 —— vLLM、llama.cpp、SGLang、V100（SM70）、MetaX C500。">
+<style>
+  html { color-scheme: light; background: #fff; }
+  body {
+    max-width: 46rem;
+    margin: 3.5rem auto;
+    padding: 0 1.25rem;
+    background: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 16px;
+    line-height: 1.75;
+    color: #111;
+  }
+  h1 { font-size: 1.7rem; font-weight: 600; margin: 0 0 .15rem; }
+  h2 { font-size: 1.15rem; font-weight: 600; margin: 2.6rem 0 .8rem; }
+  h3 { font-size: 1rem; font-weight: 600; margin: 1.7rem 0 .25rem; }
+  p { margin: .45rem 0; }
+  ul { margin: .4rem 0; padding-left: 1.15rem; }
+  li { margin: .3rem 0; }
+  a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .tagline { margin: 0 0 .4rem; }
+  .meta { color: #444; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+  footer { margin-top: 3.5rem; color: #555; font-size: .9rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Yue Wang</h1>
+  <p class="tagline">大模型推理系统与 GPU 内核。</p>
+  <p class="meta">
+    温州大学 ·
+    <a href="https://github.com/123123213weqw">GitHub</a> ·
+    <a href="mailto:25212408112@stu.wzu.edu.cn">邮箱</a> ·
+    <a href="https://gitee.com/wangyue2006">Gitee</a> ·
+    <a href="index.html">English</a>
+  </p>
+</header>
+
+<h2>关于</h2>
+<p>
+我做 LLM 推理系统与 GPU 内核，主要在大模型主流软件栈覆盖不到的硬件上工作：Volta V100（SM70）、
+Ada 消费级 GPU、MetaX C500。工作大致分三块：推理引擎（vLLM、llama.cpp、SGLang）的集成与改造；
+CUDA / Triton 算子；以及尽量能证伪自己的评测——固定版本、精确正确性门限、重复测量，并保留负结果。
+</p>
+
+<h2>研究兴趣</h2>
+<ul>
+  <li>LLM 推理系统：调度、KV cache、投机解码、循环状态模型。</li>
+  <li>GPU 内核：注意力与线性注意力、量化、存储层次。</li>
+  <li>硬件可移植性：SM70、SM89、MetaX C500、Biren。</li>
+  <li>评测方法：可复现基准、精确正确性门限、负结果。</li>
+</ul>
+
+<h2>代表工作</h2>
+
+<h3>双 Tesla V100（SM70）上的 llama.cpp —— <a href="https://github.com/123123213weqw/dual-v100-llama.cpp">dual-v100-llama.cpp</a></h3>
+<ul>
+  <li>固定上游版本之上的补丁与基准层，面向 2× V100-PCIE-32GB 的单用户长上下文 decode。</li>
+  <li>Qwen3.8-27B Q8_0、262,144 上下文：116,934 token 时 <strong>833.37 prompt / 43.34 decode tok/s</strong>。
+      同精度 all-reduce 覆盖层在 32K / 128K / 255K 解码上分别 +4.01% / +3.04% / +3.88%。</li>
+  <li>单 V100、Q4_K_M：短上下文 44.20 tok/s，255K 上下文 13.00 tok/s（SM70 GQA 配对，+3.04%）。</li>
+  <li>上游：warp-per-row WKV7 decode 内核已合并进 llama.cpp
+      （<a href="https://github.com/ggml-org/llama.cpp/pull/26111">#26111</a>；V100 +4.0%，
+      RTX 4080 +3.5%）；SM70 GQA flash-attention 配对见
+      <a href="https://github.com/ggml-org/llama.cpp/pull/31525">#31525</a>。</li>
+</ul>
+
+<h3>MetaX C500 内核实验 —— <a href="https://github.com/123123213weqw/c500-kernel-lab">c500-kernel-lab</a></h3>
+<ul>
+  <li>单卡 C500 64 GiB 上的 Qwen3.5-27B：原生 Hugging Face 118.14 tok/s →
+      <strong>243.33 tok/s（2.06×）</strong>，来自分段执行图与 Gated DeltaNet 融合归约
+      （B48，128/128，n=3 中位数）。</li>
+  <li>正确性门限覆盖全词表 logits、四类缓存、完整生成与跨请求状态重置；CPU 契约测试无需 GPU
+      即可在 CI 运行。</li>
+  <li>另归档 Qwen3.8-27B 的单卡结果，并单独统计 vLLM-MetaX 对照。</li>
+</ul>
+
+<h2>上游贡献</h2>
+<p>截至 2026 年 12 月。已合并：llama.cpp #26111。其余 PR 为开放或已关闭未合并。</p>
+<ul>
+  <li><strong>vLLM</strong>（11 个 PR）：Mamba cache 快速失败
+      （<a href="https://github.com/vllm-project/vllm/pull/68113">#68113</a>）、HY4 Flash 模型支持
+      （<a href="https://github.com/vllm-project/vllm/pull/69779">#69779</a>、
+      <a href="https://github.com/vllm-project/vllm/pull/69861">#69861</a>、
+      <a href="https://github.com/vllm-project/vllm/pull/69916">#69916</a>、
+      <a href="https://github.com/vllm-project/vllm/pull/70324">#70324</a>）、多模态 batch invariance
+      测试（<a href="https://github.com/vllm-project/vllm/pull/71167">#71167</a>、
+      <a href="https://github.com/vllm-project/vllm/pull/71328">#71328</a>）、Anthropic 多模态 cache
+      隔离（<a href="https://github.com/vllm-project/vllm/pull/71234">#71234</a>）。</li>
+  <li><strong>llama.cpp</strong>（5 个 PR，1 个已合并）：WKV7 warp-per-row 内核
+      （<a href="https://github.com/ggml-org/llama.cpp/pull/26111">#26111</a>，已合并）、SM70 GQA
+      flash-attention 配对（<a href="https://github.com/ggml-org/llama.cpp/pull/31525">#31525</a>）、
+      RWKV-7 CUDA 融合（<a href="https://github.com/ggml-org/llama.cpp/pull/27267">#27267</a>、
+      <a href="https://github.com/ggml-org/llama.cpp/pull/27523">#27523</a>、
+      <a href="https://github.com/ggml-org/llama.cpp/pull/31527">#31527</a>）。</li>
+</ul>
+
+<h2>联系</h2>
+<ul>
+  <li>GitHub：<a href="https://github.com/123123213weqw">@123123213weqw</a></li>
+  <li>邮箱：<a href="mailto:25212408112@stu.wzu.edu.cn">25212408112@stu.wzu.edu.cn</a></li>
+  <li>Gitee：<a href="https://gitee.com/wangyue2006">wangyue2006</a></li>
+</ul>
+
+<footer>最后更新：2026 年 12 月。</footer>
+
+</body>
+</html>
